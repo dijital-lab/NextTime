@@ -29,9 +29,9 @@ from pathlib import Path
 
 import websockets
 
-DEFAULT_TIMER = 'in-timer h5, in-timer .dx-item h5'
+DEFAULT_TIMER = 'in-timer h5, in-timer .dx-item h5, #ders-sayac'
 DEFAULT_NEXT = ('dx-button[aria-label="İleri"], dx-button[aria-label="Ileri"], '
-                '[aria-label="İleri"][role="button"]')
+                '[aria-label="İleri"][role="button"], #ders-sonraki a[href]')
 DEFAULT_FINISH = 'Dersi Tamamla'  # replaces Next on a lesson's last page
 
 # XPath 1.0 has no lower-case(); fold with translate(). Turkish-aware, so
@@ -580,10 +580,20 @@ async def drive(page, ui, args):
       ui.status('Paused - press Space to resume')
       continue
 
-    if snap['secs'] is None and snap['finish']:
-      snap['secs'] = 0  # the last page may drop the timer and only offer the finish button
+    usable = snap['btn'] is not None and not snap['disabled']
+    no_countdown = snap['secs'] is None
+    if no_countdown and usable:
+      # No countdown on screen (some players swap it for a "you may finish" /
+      # "lesson done" note): a usable button is then the go-ahead.
+      snap['secs'] = 0
     if snap['secs'] is None:
       zero_ticks = 0
+      if snap['timer_found']:
+        # Countdown note without digits and nothing to press: a quiz is open,
+        # or this was the last lesson. Stay attached and wait.
+        timer_lost_since = None
+        ui.status('No countdown, nothing to click (quiz open or course finished?)')
+        continue
       timer_lost_since = timer_lost_since or now
       if now - timer_lost_since > LOST_TIMER_S:
         return
@@ -606,7 +616,7 @@ async def drive(page, ui, args):
       ui.status(f'Counting: {m:02d}:{s:02d}')
       continue
 
-    if args.require_countdown and not saw_countdown and snap['timer_found']:
+    if args.require_countdown and not saw_countdown and not no_countdown:
       ui.status('At 00:00 - waiting to see a real countdown first')
       continue
 
@@ -642,8 +652,8 @@ async def drive(page, ui, args):
       continue
 
     snap = await page.snapshot()
-    if snap['btn'] is None:
-      zero_ticks = 0
+    if snap['btn'] is None or (snap['secs'] or 0) > 0:
+      zero_ticks = 0  # button went away or a countdown started while we waited
       continue
     was_finish = snap['finish']
     href_before = await click_once(page, ui, snap)
@@ -655,7 +665,7 @@ async def drive(page, ui, args):
     deadline = time.time() + POST_CLICK_WAIT_S
 
     if args.dry_run:
-      ui.log(f'Dry run - pointer on Next, no click ({clicks})')
+      ui.log(f'Dry run - pointer on {"the finish button" if was_finish else "Next"}, no click ({clicks})')
       advanced = True
     else:
       advanced = False
@@ -695,7 +705,7 @@ async def find_course_tab(ui, args):
       page = Page(cdp, args)
       try:
         snap = await page.snapshot()
-        if snap['timer_found'] or snap['finish']:
+        if snap['timer_found'] or snap['btn'] is not None:
           return page, t.get('title') or t.get('url')
       except (CdpError, ConnectionError, asyncio.TimeoutError):
         pass

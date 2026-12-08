@@ -212,7 +212,7 @@
     const timerEl = queryFirst(cfg.timerSelector);
     const secs = timerEl ? parseSeconds(timerEl.textContent) : null;
     if (secs !== null && secs > 0) return true;
-    return !btn.isConnected || isDisabled(btn);
+    return !btn.isConnected || !isVisible(btn) || isDisabled(btn);
   }
 
   /**
@@ -359,10 +359,12 @@
 
     const timerEl = queryFirst(cfg.timerSelector);
     let seconds = timerEl ? parseSeconds(timerEl.textContent) : null;
-    if (seconds === null) {
-      // The last page may drop the timer and only offer the finish button.
-      const finish = findByText(cfg.finishText);
-      if (!finish || isDisabled(finish)) {
+    const noCountdown = seconds === null;
+    if (noCountdown) {
+      // No countdown on screen (some players swap it for a "you may finish" /
+      // "lesson done" note): a usable button is then the go-ahead.
+      const ready = findActionButton();
+      if (!ready || !isVisible(ready) || isDisabled(ready)) {
         if (window.top === window.self) setHud(s().searching, 'idle');
         return;
       }
@@ -378,7 +380,7 @@
     }
 
     // seconds === 0
-    if (cfg.requireCountdown && !sawCountdown && timerEl) {
+    if (cfg.requireCountdown && !sawCountdown && !noCountdown) {
       setHud(s().counting('00:00'), 'run');
       return;
     }
@@ -411,6 +413,11 @@
         setHud(s().noButton, 'warn');
         return;
       }
+      const lateTimer = queryFirst(cfg.timerSelector);
+      if (lateTimer && parseSeconds(lateTimer.textContent) > 0) {
+        reset('idle'); // a countdown started while we were waiting
+        return;
+      }
       await clickNext(target);
       sawCountdown = false;
       zeroTicks = 0;
@@ -429,7 +436,7 @@
 
   function applyConfig(next) {
     const wasEnabled = cfg.enabled;
-    cfg = { ...DEFAULTS, ...next };
+    cfg = nextTimeMigrate({ ...DEFAULTS, ...next });
     if (!cfg.enabled) {
       reset('idle');
       sawCountdown = false;

@@ -18,7 +18,16 @@
   matching is by text, so ask for an inspect screenshot if it still misses.
 - Repo: github.com/dijital-lab/NextTime (public). Zips are release assets, not committed.
 
+- v1.3.0 (2026-12-08): second player type (the one actually in use now). Countdown is a badge
+  `#ders-sayac` ("Kalan süre: mm:ss"), finish button `#ders-tamamla`, then `#ders-sonraki a[href]`
+  becomes a link. No digits on screen + usable button = go. Quiz on finish: button stays
+  disabled, driver waits ("No countdown, nothing to click"). Old stored default selectors in the
+  extension are migrated (`nextTimeMigrate` in config.js).
+- Lesson time is enforced server-side on that site; the client countdown is informational.
+
 ## Verified
+- `test/mock-finish-page.html`: extension and OS driver (strict) run 3 lessons end to end; quiz stops the driver.
+- Real page, `--dry-run`: new driver attaches and puts the pointer on the finish button. A real click was not sent by me.
 - Mock with `?finish=2`: extension and OS driver (strict) both click Next, then the finish button.
 - Strict mock (`test/mock-page.html?noext=1&strict=1`): all CDP clicks accepted (Windows).
 - Mac (M5): Master ran it; quarantined-zip launch works for arm64 and x86_64 (Rosetta).

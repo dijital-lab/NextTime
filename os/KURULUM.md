@@ -105,6 +105,9 @@ açtığı Chrome penceresinde değil. Dersi o pencerede açın.
 **"Waiting for timer..."** → Sekme bulundu ama sayaç görünmüyor. Ders sayfasında
 olduğunuzdan emin olun; sayfayı yenileyin.
 
+**"No countdown, nothing to click"** → Süre sayacı yok ve basılacak buton da yok. Ya quiz
+penceresi açıldı (quizi siz çözün, program sonra kendisi devam eder) ya da son ders bitti.
+
 **"Next button not found"** → İleri butonu bulunamadı. Sayfanın yapısı farklı olabilir;
 bana haber verin.
 
