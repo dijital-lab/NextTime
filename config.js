@@ -6,6 +6,8 @@ const NEXTTIME_DEFAULTS = {
   maxDelayMs: 3000,
   timerSelector: 'in-timer h5, in-timer .dx-item h5',
   nextSelector: 'dx-button[aria-label="İleri"], dx-button[aria-label="Ileri"], [aria-label="İleri"][role="button"]',
+  // Shown instead of Next on a lesson's last page; matched by visible text.
+  finishText: 'Dersi Tamamla',
   autoScroll: true,
   showHud: false, // off by default: with no badge the extension makes zero DOM changes
 

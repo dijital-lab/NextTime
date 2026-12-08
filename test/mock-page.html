@@ -39,6 +39,14 @@
     </div>
   </dx-button>
 
+  <!-- Last page of a lesson: a hint plus the finish button, no Next. ?finish=N shows it after lesson N. -->
+  <div id="finish" hidden>
+    <span>Dersi tamamlayabilirsiniz</span>
+    <dx-button class="dx-button dx-button-success dx-widget dx-button-has-text" role="button">
+      <div class="dx-button-content"><span class="dx-button-text">Dersi Tamamla</span></div>
+    </dx-button>
+  </div>
+
   <div id="log"></div>
 
   <script>
@@ -100,9 +108,25 @@
       window.__mockClicks.push({ at: Date.now() - started, lesson, scrollY: window.scrollY });
       log(`NEXT clicked -> lesson ${lesson} (scrollY=${Math.round(window.scrollY)})`);
       remaining = 4;
+      if (lesson === finishAt) {
+        // Last page: timer sits at 00:00, Next is gone, only the finish button is offered.
+        remaining = 0;
+        btn.remove();
+        finishBox.hidden = false;
+      }
       paint();
       // Change page content so the stall detector sees a difference.
       document.querySelector('.spacer').textContent = `Lesson ${lesson} content ${'.'.repeat(lesson * 7)}`;
+    });
+
+    const finishAt = Number(new URLSearchParams(location.search).get('finish')) || 0;
+    const finishBox = document.getElementById('finish');
+    finishBox.querySelector('dx-button').addEventListener('click', e => {
+      if (strict && !e.isTrusted) { log('finish IGNORED (isTrusted: false)'); return; }
+      window.__mockFinished = true;
+      log('FINISH clicked -> lesson completed');
+      finishBox.remove();
+      document.querySelector('.spacer').textContent = 'Lesson completed.';
     });
 
     paint();

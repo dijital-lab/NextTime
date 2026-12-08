@@ -61,7 +61,7 @@ Program açıkken siyah pencerede eklentinin penceresine benzeyen bir panel gör
 | --- | --- |
 | Tab | Programın takip ettiği sekme |
 | Status | Ne yaptığı: sayaç sayıyor, birazdan tıklayacak, mola veriyor… |
-| Next | İleri butonu: `ready` hazır · `disabled` pasif · `not found` bulunamadı |
+| Next | İleri butonu: `ready` hazır · `disabled` pasif · `not found` bulunamadı · `finish button ready` dersin son sayfası, **Dersi Tamamla**'ya basacak |
 | Clicks | Bu oturumdaki tıklama sayısı |
 
 | Tuş | Ne yapar |

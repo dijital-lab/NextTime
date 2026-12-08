@@ -37,7 +37,14 @@ Click the toolbar icon:
 ```
 timer: in-timer h5, in-timer .dx-item h5
 next:  dx-button[aria-label="İleri"], dx-button[aria-label="Ileri"], [aria-label="İleri"][role="button"]
+finish button text: Dersi Tamamla
 ```
+
+On a lesson's last page there is no Next; the page offers a finish button instead
+("Dersi Tamamla"). When Next is missing or disabled, the watcher looks for a button-like
+element (`dx-button`, `button`, `[role="button"]`, `a`, `input`) whose text or `aria-label`
+is the finish text (case-insensitive, Turkish-aware) and clicks that. Several texts can be
+given comma-separated; an empty value turns this off.
 
 The timer text is parsed as `mm:ss` or `hh:mm:ss`, anywhere inside the element.
 

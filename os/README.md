@@ -49,6 +49,8 @@ Do not install the NextTime extension in this profile, or both will click.
 --match <text>                only use tabs whose URL contains <text>
 --url <url>                   page to open when Chrome is started
 --timer / --next <selectors>  same defaults as the extension
+--finish-text "Dersi Tamamla" text of the finish button shown instead of Next on a
+                              lesson's last page; comma-separated, "" turns it off
 --port 9333                   DevTools port
 --chrome <path>               Chrome executable, if not in the default location
 ```

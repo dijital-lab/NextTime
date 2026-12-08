@@ -12,6 +12,7 @@ const I18N = {
     advanced: 'Selectors (advanced)',
     timerSel: 'Timer element',
     nextSel: 'Next button',
+    finishSel: 'Finish button text',
     reset: 'Reset to defaults',
     test: 'Test click now',
     off: 'Paused. Turn on to arm the watcher.',
@@ -41,6 +42,7 @@ const I18N = {
     advanced: 'Seçiciler (gelişmiş)',
     timerSel: 'Sayaç elementi',
     nextSel: 'İleri butonu',
+    finishSel: 'Bitirme butonu yazısı',
     reset: 'Varsayılana dön',
     test: 'Şimdi test tıkla',
     off: 'Duraklatıldı. Açınca izlemeye başlar.',
@@ -71,7 +73,8 @@ const FIELDS = {
   showHud: $('showHud'),
   requireCountdown: $('requireCountdown'),
   timerSelector: $('timerSelector'),
-  nextSelector: $('nextSelector')
+  nextSelector: $('nextSelector'),
+  finishText: $('finishText')
 };
 
 function applyLanguage() {
@@ -110,6 +113,7 @@ function save() {
     requireCountdown: FIELDS.requireCountdown.checked,
     timerSelector: FIELDS.timerSelector.value.trim() || D.timerSelector,
     nextSelector: FIELDS.nextSelector.value.trim() || D.nextSelector,
+    finishText: FIELDS.finishText.value.trim(),
     minDelayMs: Math.round(min * 1000),
     maxDelayMs: Math.round(max * 1000),
     lang
@@ -165,6 +169,7 @@ $('resetSelectors').addEventListener('click', e => {
   e.preventDefault();
   FIELDS.timerSelector.value = D.timerSelector;
   FIELDS.nextSelector.value = D.nextSelector;
+  FIELDS.finishText.value = D.finishText;
   save();
 });
 

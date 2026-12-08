@@ -32,6 +32,14 @@ import websockets
 DEFAULT_TIMER = 'in-timer h5, in-timer .dx-item h5'
 DEFAULT_NEXT = ('dx-button[aria-label="İleri"], dx-button[aria-label="Ileri"], '
                 '[aria-label="İleri"][role="button"]')
+DEFAULT_FINISH = 'Dersi Tamamla'  # replaces Next on a lesson's last page
+
+# XPath 1.0 has no lower-case(); fold with translate(). Turkish-aware, so
+# "DERSİ TAMAMLA", "Dersi tamamla" and "DERSI TAMAMLA" all compare equal.
+FOLD_FROM = 'ABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZı'
+FOLD_TO = 'abcçdefgğhiijklmnoöpqrsştuüvwxyzi'
+BUTTONISH = ("self::dx-button or self::button or self::a or @role='button' or "
+             "(self::input and (@type='button' or @type='submit'))")
 
 TICK_S = 0.4
 ZERO_CONFIRM_TICKS = 2    # timer must read 00:00 this many ticks in a row
@@ -175,11 +183,58 @@ def parse_seconds(text):
   return int(m.group(1)) * 60 + int(m.group(2))
 
 
+def fold(text):
+  return ' '.join((text or '').split()).translate(str.maketrans(FOLD_FROM, FOLD_TO)).lower()
+
+
+def finish_xpath(labels):
+  """XPath for a button-like element labelled with one of the comma-separated texts.
+
+  The length cap keeps "Dersi tamamlayabilirsiniz" (the hint next to the
+  button) from matching "Dersi Tamamla".
+  """
+  tests = []
+  for label in (fold(l) for l in (labels or '').split(',')):
+    if not label or "'" in label:
+      continue
+    for src in ('.', '@aria-label', '@value', '@title'):
+      tests.append(f"(contains(translate(normalize-space({src}),'{FOLD_FROM}','{FOLD_TO}'),'{label}')"
+                   f" and string-length(normalize-space({src}))<={len(label) + 5})")
+  return f"//*[{BUTTONISH}][{' or '.join(tests)}]" if tests else None
+
+
 class Page:
   def __init__(self, cdp, args):
     self.cdp = cdp
     self.args = args
     self.mouse = None  # last pointer position we reported to the page
+    self.finish_query = finish_xpath(args.finish_text)
+    self.dom_enabled = False
+
+  async def find_finish(self):
+    """First rendered, enabled finish button, or (None, None)."""
+    if not self.finish_query:
+      return None, None
+    if not self.dom_enabled:
+      await self.cdp.send('DOM.enable')  # performSearch needs the DOM agent on
+      self.dom_enabled = True
+    found = await self.cdp.send('DOM.performSearch', query=self.finish_query)
+    try:
+      count = found.get('resultCount', 0)
+      if not count:
+        return None, None
+      nodes = (await self.cdp.send('DOM.getSearchResults', searchId=found['searchId'],
+                                   fromIndex=0, toIndex=min(count, 8)))['nodeIds']
+    finally:
+      with contextlib.suppress(CdpError):
+        await self.cdp.send('DOM.discardSearchResults', searchId=found['searchId'])
+    for node in nodes:
+      if not node:
+        continue
+      box = await self.rect(node)
+      if box and not await self.is_disabled(node):
+        return node, box
+    return None, None
 
   async def root(self):
     # Node ids from an earlier getDocument go stale once the page re-renders,
@@ -238,21 +293,29 @@ class Page:
     secs = parse_seconds(await self.text(timer)) if timer else None
     btn = await self.query_first(root, self.args.next)
     box = await self.rect(btn) if btn else None
+    disabled = await self.is_disabled(btn) if box else None
+    finish = False
+    if not box or disabled:
+      # No usable Next: the lesson's last page offers a finish button instead.
+      fin, fin_box = await self.find_finish()
+      if fin:
+        btn, box, disabled, finish = fin, fin_box, False, True
     return {
       'timer_found': timer is not None,
       'secs': secs,
       'btn': btn if box else None,
-      'disabled': await self.is_disabled(btn) if box else None,
+      'disabled': disabled,
+      'finish': finish,
     }
 
-  async def lesson_advanced(self, href_before):
-    """New URL, timer running again, or Next gone/locked = the click landed."""
+  async def lesson_advanced(self, href_before, was_finish):
+    """New URL, timer running again, button gone/locked or swapped = the click landed."""
     if await self.url() != href_before:
       return True
     snap = await self.snapshot()
     if snap['secs'] is not None and snap['secs'] > 0:
       return True
-    return snap['btn'] is None or snap['disabled']
+    return snap['btn'] is None or snap['disabled'] or snap['finish'] != was_finish
 
   # ---------------------------------------------------------------- input
 
@@ -443,7 +506,7 @@ class Ui:
       badge = self.GREEN + '● running' + self.RESET
     if a.dry_run:
       badge += self.DIM + ' · dry run' + self.RESET
-    next_color = {'ready': self.GREEN, 'disabled': self.YELLOW, 'not found': self.RED}.get(f['next'], '')
+    next_color = {'ready': self.GREEN, 'finish button ready': self.GREEN, 'disabled': self.YELLOW, 'not found': self.RED}.get(f['next'], '')
     cut = lambda s, n=w - 10: s if len(s) <= n else s[:n - 1] + '…'
     rows = [
       ' ' + self.BOLD + 'NextTime OS' + self.RESET + ' ' * (w - 21) + badge,
@@ -484,6 +547,7 @@ async def click_once(page, ui, snap):
 async def drive(page, ui, args):
   """Runs on one tab until its timer has been gone for LOST_TIMER_S."""
   await page.cdp.send('DOM.enable')
+  page.dom_enabled = True
   # Other windows get the focus while the user works; some players pause
   # on blur, so the page is told it still has it.
   await page.cdp.send('Emulation.setFocusEmulationEnabled', enabled=True)
@@ -498,7 +562,8 @@ async def drive(page, ui, args):
     await asyncio.sleep(TICK_S)
     now = time.time()
     snap = await page.snapshot()
-    ui.set(next='not found' if snap['btn'] is None else 'disabled' if snap['disabled'] else 'ready')
+    ui.set(next='not found' if snap['btn'] is None else 'disabled' if snap['disabled']
+           else 'finish button ready' if snap['finish'] else 'ready')
 
     if ui.test_requested:
       ui.test_requested = False
@@ -515,6 +580,8 @@ async def drive(page, ui, args):
       ui.status('Paused - press Space to resume')
       continue
 
+    if snap['secs'] is None and snap['finish']:
+      snap['secs'] = 0  # the last page may drop the timer and only offer the finish button
     if snap['secs'] is None:
       zero_ticks = 0
       timer_lost_since = timer_lost_since or now
@@ -539,7 +606,7 @@ async def drive(page, ui, args):
       ui.status(f'Counting: {m:02d}:{s:02d}')
       continue
 
-    if args.require_countdown and not saw_countdown:
+    if args.require_countdown and not saw_countdown and snap['timer_found']:
       ui.status('At 00:00 - waiting to see a real countdown first')
       continue
 
@@ -567,7 +634,8 @@ async def drive(page, ui, args):
       if ui.paused or ui.test_requested:
         aborted = True
         break
-      ui.status(f'Clicking Next in {math.ceil(fire_at - time.time())}s')
+      what = 'the finish button' if snap['finish'] else 'Next'
+      ui.status(f'Clicking {what} in {math.ceil(fire_at - time.time())}s')
       await asyncio.sleep(0.2)
     if aborted:
       zero_ticks = 0
@@ -577,6 +645,7 @@ async def drive(page, ui, args):
     if snap['btn'] is None:
       zero_ticks = 0
       continue
+    was_finish = snap['finish']
     href_before = await click_once(page, ui, snap)
     if href_before is None:
       zero_ticks = 0
@@ -592,8 +661,9 @@ async def drive(page, ui, args):
       advanced = False
       while not advanced and time.time() < deadline:
         await asyncio.sleep(0.25)
-        advanced = await page.lesson_advanced(href_before)
-      ui.log(f'Clicked ({clicks}) - ' + ('lesson advanced' if advanced else 'no change'))
+        advanced = await page.lesson_advanced(href_before, was_finish)
+      ui.log(f'Clicked {"finish button" if was_finish else "Next"} ({clicks}) - '
+             + ('lesson advanced' if advanced else 'no change'))
 
     stalled = 0 if advanced else stalled + 1
     if stalled >= MAX_STALLED_CLICKS:
@@ -624,7 +694,8 @@ async def find_course_tab(ui, args):
         continue
       page = Page(cdp, args)
       try:
-        if (await page.snapshot())['timer_found']:
+        snap = await page.snapshot()
+        if snap['timer_found'] or snap['finish']:
           return page, t.get('title') or t.get('url')
       except (CdpError, ConnectionError, asyncio.TimeoutError):
         pass
@@ -697,6 +768,8 @@ def parse_args():
   p.add_argument('--break-max', type=float, default=30.0, help='break length, upper bound in seconds (default 30)')
   p.add_argument('--timer', default=DEFAULT_TIMER, help='timer selector(s), comma-separated')
   p.add_argument('--next', default=DEFAULT_NEXT, help='Next button selector(s), comma-separated')
+  p.add_argument('--finish-text', default=DEFAULT_FINISH,
+                 help='text of the finish-lesson button(s), comma-separated; "" turns it off')
   p.add_argument('--require-countdown', action='store_true', help='only fire after seeing the timer above 00:00')
   p.add_argument('--dry-run', action='store_true', help='do everything except the actual click')
   p.add_argument('--port', type=int, default=9333, help='DevTools port (default 9333)')

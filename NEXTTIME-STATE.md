@@ -1,4 +1,4 @@
-# NextTime — State (2026-10-25)
+# NextTime — State (2026-12-08)
 
 ## Done
 - Extension v1.1.0: popup line shows per-site isTrusted verdict (unknown / none / likely),
@@ -12,7 +12,14 @@
   SHA256-pinned, cache in `os/.cache`.
 - Docs: `os/README.md` (EN), `os/KURULUM.md` (TR, end-user).
 
+- v1.2.0 (2026-12-08): finish button. When Next is missing/disabled, a button-like element
+  whose text is `finishText` / `--finish-text` (default "Dersi Tamamla") is clicked instead;
+  also works when the last page has no timer. Real markup of that button was never seen -
+  matching is by text, so ask for an inspect screenshot if it still misses.
+- Repo: github.com/dijital-lab/NextTime (public). Zips are release assets, not committed.
+
 ## Verified
+- Mock with `?finish=2`: extension and OS driver (strict) both click Next, then the finish button.
 - Strict mock (`test/mock-page.html?noext=1&strict=1`): all CDP clicks accepted (Windows).
 - Mac (M5): Master ran it; quarantined-zip launch works for arm64 and x86_64 (Rosetta).
 

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "NextTime — Auto Next",
-  "version": "1.1.0",
-  "description": "Watches an on-page countdown timer and clicks the Next button a few random seconds after it reaches 00:00.",
+  "version": "1.2.0",
+  "description": "Watches an on-page countdown timer and clicks the Next (or finish-lesson) button a few random seconds after it reaches 00:00.",
   "permissions": ["storage"],
   "host_permissions": ["<all_urls>"],
   "action": {
