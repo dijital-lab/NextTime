@@ -35,10 +35,19 @@ Click the toolbar icon:
 ### Default selectors
 
 ```
-timer: in-timer h5, in-timer .dx-item h5
-next:  dx-button[aria-label="İleri"], dx-button[aria-label="Ileri"], [aria-label="İleri"][role="button"]
+timer: in-timer h5, in-timer .dx-item h5, #ders-sayac
+next:  dx-button[aria-label="İleri"], dx-button[aria-label="Ileri"], [aria-label="İleri"][role="button"], #ders-sonraki a[href]
 finish button text: Dersi Tamamla
 ```
+
+Two kinds of player are covered by these defaults:
+
+- **Timer + Next** — an `mm:ss` timer that sits at `00:00`, then a Next button.
+- **Countdown badge + finish + next-lesson link** — a badge reads `Kalan süre: mm:ss`, is
+  replaced by a "you may finish" note when the time is up, the finish button completes the
+  lesson and only then a "Sonraki ders" link appears. With no digits left on screen, a
+  usable button is the go-ahead. If finishing opens a quiz, nothing is clickable and the
+  watcher waits for a person.
 
 On a lesson's last page there is no Next; the page offers a finish button instead
 ("Dersi Tamamla"). When Next is missing or disabled, the watcher looks for a button-like
@@ -105,6 +114,8 @@ down, a `dx-button[aria-label="İleri"]` below the fold) and stubs the `chrome.*
 ```
 file:///C:/Projects/NextTime/test/mock-page.html      # badge off
 file:///C:/Projects/NextTime/test/mock-page.html?hud=1 # badge on
+file:///C:/Projects/NextTime/test/mock-page.html?finish=3            # finish button after lesson 3
+file:///C:/Projects/NextTime/test/mock-finish-page.html?last=3       # badge + finish + next-lesson link
 ```
 
 The on-page log records each click, the lesson it advanced to, and the scroll position.

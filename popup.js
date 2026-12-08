@@ -87,6 +87,7 @@ function applyLanguage() {
 
 function load() {
   chrome.storage.sync.get(D, cfg => {
+    nextTimeMigrate(cfg);
     lang = cfg.lang;
     applyLanguage();
     for (const [key, el] of Object.entries(FIELDS)) {

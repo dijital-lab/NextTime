@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>NextTime — mock course page (finish + next-lesson link)</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 0; padding: 24px; }
+    .spacer { height: 1400px; display: grid; place-items: center; color: #a1a1aa; }
+    .card-footer { display: flex; align-items: center; gap: 12px; }
+    .grow { flex: 1; display: flex; justify-content: center; align-items: center; gap: 12px; }
+    .badge { padding: 4px 10px; border-radius: 6px; background: #fef3c7; }
+    .btn { padding: 6px 12px; border-radius: 6px; background: #dbeafe; text-decoration: none; color: #1e3a8a; }
+    .btn.disabled { background: #e5e7eb; color: #9ca3af; }
+    .dx-button { background: #4caf50; color: #fff; border-radius: 6px; cursor: pointer; user-select: none; }
+    .dx-button.dx-state-disabled { background: #bdbdbd; cursor: default; }
+    .dx-button.dx-state-invisible { display: none; }
+    .dx-button-content { display: flex; align-items: center; gap: 6px; padding: 8px 18px; }
+    #log { margin-top: 24px; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; }
+  </style>
+</head>
+<body>
+  <!--
+    A second kind of player, with no Next button at all:
+      countdown badge ("Kalan süre: mm:ss") -> "Dersi tamamlayabilirsiniz" + enabled finish button
+      -> finish clicked: button hidden, "Bu dersi tamamladınız", the next-lesson <span> becomes a link.
+    ?ders=N is the lesson, ?last=N the last one (default 3), ?quiz=N makes lesson N open a
+    "quiz" on finish (button stays disabled), ?strict=1 rejects synthetic clicks, ?noext=1
+    leaves the page to the OS-level driver in os/.
+  -->
+  <h3 id="ders-baslik">Lesson</h3>
+  <div class="spacer">↓ scroll down — the footer sits below the fold ↓</div>
+
+  <div class="card-footer">
+    <div id="ders-onceki"><span class="btn disabled" aria-disabled="true">Önceki ders</span></div>
+    <div class="grow">
+      <div id="ders-sayac"></div>
+      <div id="ders-tamamla" role="button" aria-label="Dersi tamamla"
+           class="dx-widget dx-button dx-button-mode-contained dx-button-success dx-button-has-text dx-button-has-icon dx-state-disabled" tabindex="0">
+        <div class="dx-button-content"><i class="dx-icon dx-icon-check"></i><span class="dx-button-text">Dersi tamamla</span></div>
+      </div>
+    </div>
+    <div id="ders-sonraki"><span class="btn disabled" aria-disabled="true">Sonraki ders</span></div>
+  </div>
+
+  <div id="log"></div>
+
+  <script>
+    const q = new URLSearchParams(location.search);
+
+    /* ---- chrome API stub so content.js can run outside the extension ---- */
+    window.__mockLocal = {};
+    window.chrome = {
+      storage: {
+        sync: {
+          get: (defaults, cb) => cb(Object.assign({}, defaults, {
+            enabled: q.get('noext') !== '1', minDelayMs: 1000, maxDelayMs: 1500, showHud: q.get('hud') === '1'
+          }))
+        },
+        local: {
+          get: (d, cb) => cb(Object.assign({}, d, window.__mockLocal)),
+          set: v => Object.assign(window.__mockLocal, v)
+        },
+        onChanged: { addListener: () => {} }
+      },
+      runtime: { onMessage: { addListener: () => {} }, lastError: null }
+    };
+
+    /* ---- mock course behaviour ---- */
+    const ders = Number(q.get('ders')) || 1;
+    const last = Number(q.get('last')) || 3;
+    const quizAt = Number(q.get('quiz')) || 0;
+    const strict = q.get('strict') === '1';
+    const sayac = document.getElementById('ders-sayac');
+    const tamamla = document.getElementById('ders-tamamla');
+    const sonraki = document.getElementById('ders-sonraki');
+    const logEl = document.getElementById('log');
+
+    // The trail survives navigation so a test can read the whole run from the last page.
+    const trail = JSON.parse(sessionStorage.getItem('trail') || '[]');
+    function log(msg) {
+      trail.push(`ders ${ders}: ${msg}`);
+      sessionStorage.setItem('trail', JSON.stringify(trail));
+      logEl.textContent = trail.join('\n');
+    }
+    const badge = text => { sayac.innerHTML = ''; const s = document.createElement('span'); s.className = 'badge'; s.textContent = text; sayac.append(s); };
+
+    document.getElementById('ders-baslik').textContent = `Lesson ${ders} of ${last}`;
+    document.title = `Lesson ${ders} - mock`;
+
+    const end = Date.now() + 4000;
+    const timer = setInterval(draw, 500);
+    function draw() {
+      const left = Math.ceil((end - Date.now()) / 1000);
+      if (left > 0) {
+        badge('Kalan süre: 00:' + String(left).padStart(2, '0'));
+      } else {
+        clearInterval(timer);
+        badge('Dersi tamamlayabilirsiniz');
+        tamamla.classList.remove('dx-state-disabled');
+      }
+    }
+    draw();
+
+    tamamla.addEventListener('click', e => {
+      if (tamamla.classList.contains('dx-state-disabled')) { log('finish IGNORED (disabled)'); return; }
+      if (strict && !e.isTrusted) { log('finish IGNORED (isTrusted: false)'); return; }
+      tamamla.classList.add('dx-state-disabled');
+      if (ders === quizAt) { log('FINISH clicked -> quiz opened, waiting for a person'); return; }
+      tamamla.classList.add('dx-state-invisible');
+      badge('Bu dersi tamamladınız');
+      log('FINISH clicked -> lesson completed');
+      if (ders < last) {
+        const next = new URLSearchParams(q);
+        next.set('ders', ders + 1);
+        const a = document.createElement('a');
+        a.className = 'btn';
+        a.textContent = 'Sonraki ders';
+        a.href = '?' + next;
+        a.addEventListener('click', ev => {
+          if (strict && !ev.isTrusted) { ev.preventDefault(); log('next IGNORED (isTrusted: false)'); return; }
+          log('NEXT LESSON clicked');
+        });
+        sonraki.replaceChildren(a);
+      } else {
+        sonraki.firstElementChild.textContent = 'Son ders';
+        log('course finished');
+      }
+    });
+    log('opened');
+  </script>
+
+  <script src="../config.js"></script>
+  <script src="../content.js"></script>
+</body>
+</html>
