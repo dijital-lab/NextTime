@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot" id="dot"></span>
+      <strong>NextTime</strong>
+    </div>
+    <select id="lang" class="lang">
+      <option value="en">EN</option>
+      <option value="tr">TR</option>
+    </select>
+  </header>
+
+  <label class="row switch">
+    <input type="checkbox" id="enabled">
+    <span data-i18n="enabled">Auto-click enabled</span>
+  </label>
+
+  <p class="status" id="status">—</p>
+  <p class="trust" id="trust" data-verdict="unknown">—</p>
+
+  <fieldset>
+    <legend data-i18n="delay">Delay after 00:00</legend>
+    <div class="row two">
+      <label><span data-i18n="min">Min (s)</span><input type="number" id="minDelay" min="0" max="120" step="0.5"></label>
+      <label><span data-i18n="max">Max (s)</span><input type="number" id="maxDelay" min="0" max="120" step="0.5"></label>
+    </div>
+  </fieldset>
+
+  <label class="row switch">
+    <input type="checkbox" id="autoScroll">
+    <span data-i18n="autoScroll">Scroll the button into view first</span>
+  </label>
+  <label class="row switch">
+    <input type="checkbox" id="showHud">
+    <span data-i18n="showHud">Show status badge on the page</span>
+  </label>
+  <label class="row switch">
+    <input type="checkbox" id="requireCountdown">
+    <span data-i18n="requireCountdown">Only fire after seeing a real countdown</span>
+  </label>
+
+  <details>
+    <summary data-i18n="advanced">Selectors (advanced)</summary>
+    <label class="col"><span data-i18n="timerSel">Timer element</span>
+      <textarea id="timerSelector" rows="2" spellcheck="false"></textarea></label>
+    <label class="col"><span data-i18n="nextSel">Next button</span>
+      <textarea id="nextSelector" rows="2" spellcheck="false"></textarea></label>
+    <button id="resetSelectors" class="ghost" data-i18n="reset">Reset to defaults</button>
+  </details>
+
+  <div class="actions">
+    <button id="testClick" data-i18n="test">Test click now</button>
+  </div>
+
+  <footer id="counter">—</footer>
+
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "NextTime — Auto Next",
+  "version": "1.1.0",
+  "description": "Watches an on-page countdown timer and clicks the Next button a few random seconds after it reaches 00:00.",
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "NextTime"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["config.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# Build output (zips are published as release assets, not committed)
+dist/
+
+# Python env and download cache
+os/.venv/
+os/.cache/
+__pycache__/
+*.pyc
+
+# Local screenshots and machine-specific shortcut
+/*.png
+os/NextTime.lnk
+
+.DS_Store
+Thumbs.db

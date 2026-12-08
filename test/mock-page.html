@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>NextTime — mock course page</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 0; padding: 24px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; }
+    h5 { margin: 0; font-size: 1.25rem; }
+    .spacer { height: 1400px; display: grid; place-items: center; color: #a1a1aa; }
+    dx-button { display: inline-block; }
+    .dx-button {
+      background: #4caf50; color: #fff; border-radius: 6px; cursor: pointer;
+      display: inline-block; user-select: none;
+    }
+    .dx-button.dx-state-disabled { background: #bdbdbd; cursor: default; }
+    .dx-button-content { display: flex; align-items: center; gap: 6px; padding: 12px 26px; }
+    #log { margin-top: 24px; font-family: ui-monospace, monospace; font-size: 12px; white-space: pre; }
+  </style>
+</head>
+<body>
+  <!-- Mirrors the real page: <in-timer> wrapper with an <h5> holding mm:ss -->
+  <in-timer>
+    <div class="dx-item dx-toolbar-item dx-toolbar-button d-flex align-items-center h-100 toolbar">
+      <b class="me-2">Kalan Zaman: </b>
+      <h5 class="mb-0" style="min-width: 50px;">00:05</h5>
+      <i aria-hidden="true" class="fa fa-clock-o ms-2"></i>
+    </div>
+  </in-timer>
+
+  <div class="spacer">↓ scroll down — the Next button sits below the fold ↓</div>
+
+  <!-- Mirrors the real Next button -->
+  <dx-button class="dx-button dx-button-success dx-button-mode-contained dx-widget dx-button-has-icon dx-button-has-text"
+             aria-label="İleri" role="button">
+    <div class="dx-button-content">
+      <i class="dx-icon dx-icon-chevronright">›</i>
+      <span class="dx-button-text">İleri</span>
+    </div>
+  </dx-button>
+
+  <div id="log"></div>
+
+  <script>
+    /* ---- chrome API stub so content.js can run outside the extension ---- */
+    window.chrome = {
+      storage: {
+        sync: {
+          get: (defaults, cb) => cb(Object.assign({}, defaults, {
+            // ?noext=1 leaves the page to the OS-level driver in os/.
+            enabled: new URLSearchParams(location.search).get('noext') !== '1',
+            minDelayMs: 2000, maxDelayMs: 3000,
+            showHud: new URLSearchParams(location.search).get('hud') === '1'
+          }))
+        },
+        local: {
+          get: (d, cb) => cb(Object.assign({}, d, window.__mockLocal)),
+          set: v => Object.assign(window.__mockLocal, v)
+        },
+        onChanged: { addListener: () => {} }
+      },
+      // Keep the listener so tests can ask for the popup's status payload.
+      runtime: { onMessage: { addListener: fn => { window.__mockOnMessage = fn; } }, lastError: null }
+    };
+    window.__mockLocal = {};
+    window.__mockStatus = () => new Promise(r => window.__mockOnMessage({ type: 'nexttime:status' }, null, r));
+
+    /* ---- mock course behaviour ---- */
+    const h5 = document.querySelector('in-timer h5');
+    const btn = document.querySelector('dx-button');
+    const logEl = document.getElementById('log');
+    const started = Date.now();
+    let remaining = 5;
+    let lesson = 1;
+    window.__mockClicks = [];
+
+    const stamp = () => ((Date.now() - started) / 1000).toFixed(1).padStart(5) + 's';
+    function log(msg) {
+      logEl.textContent += `${stamp()}  ${msg}\n`;
+    }
+
+    function paint() {
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      h5.textContent = `${m}:${s}`;
+      btn.classList.toggle('dx-state-disabled', remaining > 0);
+    }
+
+    setInterval(() => {
+      if (remaining > 0) { remaining -= 1; paint(); }
+    }, 1000);
+
+    // ?strict=1 mimics a site that rejects synthetic clicks.
+    const strict = new URLSearchParams(location.search).get('strict') === '1';
+
+    btn.addEventListener('click', e => {
+      if (strict && !e.isTrusted) { log('click IGNORED (isTrusted: false)'); return; }
+      if (remaining > 0) { log('click IGNORED (button disabled)'); return; }
+      lesson += 1;
+      window.__mockClicks.push({ at: Date.now() - started, lesson, scrollY: window.scrollY });
+      log(`NEXT clicked -> lesson ${lesson} (scrollY=${Math.round(window.scrollY)})`);
+      remaining = 4;
+      paint();
+      // Change page content so the stall detector sees a difference.
+      document.querySelector('.spacer').textContent = `Lesson ${lesson} content ${'.'.repeat(lesson * 7)}`;
+    });
+
+    paint();
+    log('mock page ready, timer at 00:05, button below the fold');
+  </script>
+
+  <script src="../config.js"></script>
+  <script src="../content.js"></script>
+</body>
+</html>
