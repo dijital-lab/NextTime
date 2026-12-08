@@ -2,7 +2,8 @@
  * NextTime — content script.
  *
  * Polls a countdown timer element. When it reads 00:00 and stays there,
- * waits a random delay, scrolls the Next button into view and clicks it
+ * waits a random delay, scrolls the Next button (or, on a lesson's last page,
+ * the finish button) into view and clicks it
  * with a full pointer/mouse event chain (DevExtreme ignores bare .click()
  * on the host element).
  */
@@ -89,6 +90,38 @@
       } catch (_) { /* invalid selector fragment — skip */ }
     }
     return null;
+  }
+
+  const BUTTONISH = 'dx-button, button, [role="button"], a, input[type="button"], input[type="submit"]';
+
+  // Turkish-aware fold: "DERSİ TAMAMLA", "Dersi tamamla" and "DERSI TAMAMLA" all compare equal.
+  function fold(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr').replace(/ı/g, 'i');
+  }
+
+  /**
+   * Button-like element whose label is one of the comma-separated texts. The
+   * length cap keeps "Dersi tamamlayabilirsiniz" (the hint next to the button)
+   * from matching "Dersi Tamamla".
+   */
+  function findByText(labels) {
+    const wanted = String(labels || '').split(',').map(fold).filter(Boolean);
+    if (!wanted.length) return null;
+    for (const el of document.querySelectorAll(BUTTONISH)) {
+      const texts = [el.textContent, el.getAttribute('aria-label'), el.value, el.title].map(fold);
+      const hit = texts.some(t => t && wanted.some(w => t.includes(w) && t.length <= w.length + 5));
+      if (hit && isVisible(el)) return el;
+    }
+    return null;
+  }
+
+  /** Next while it is usable; otherwise the lesson's finish button, if it is there. */
+  function findActionButton() {
+    const next = queryFirst(cfg.nextSelector);
+    if (next && isVisible(next) && !isDisabled(next)) return next;
+    const finish = findByText(cfg.finishText);
+    if (finish && !isDisabled(finish)) return finish;
+    return next;
   }
 
   function isVisible(el) {
@@ -325,15 +358,15 @@
     }
 
     const timerEl = queryFirst(cfg.timerSelector);
-    if (!timerEl) {
-      if (window.top === window.self) setHud(s().searching, 'idle');
-      return;
-    }
-
-    const seconds = parseSeconds(timerEl.textContent);
+    let seconds = timerEl ? parseSeconds(timerEl.textContent) : null;
     if (seconds === null) {
-      setHud(s().searching, 'idle');
-      return;
+      // The last page may drop the timer and only offer the finish button.
+      const finish = findByText(cfg.finishText);
+      if (!finish || isDisabled(finish)) {
+        if (window.top === window.self) setHud(s().searching, 'idle');
+        return;
+      }
+      seconds = 0;
     }
 
     if (seconds > 0) {
@@ -345,7 +378,7 @@
     }
 
     // seconds === 0
-    if (cfg.requireCountdown && !sawCountdown) {
+    if (cfg.requireCountdown && !sawCountdown && timerEl) {
       setHud(s().counting('00:00'), 'run');
       return;
     }
@@ -353,7 +386,7 @@
     zeroTicks += 1;
     if (zeroTicks < ZERO_CONFIRM_TICKS) return;
 
-    const btn = queryFirst(cfg.nextSelector);
+    const btn = findActionButton();
     if (!btn || !isVisible(btn)) {
       setHud(s().noButton, 'warn');
       return;
@@ -372,7 +405,7 @@
     setHud(s().firing(Math.ceil(delay / 1000)), 'fire');
     pendingTimeout = setTimeout(async () => {
       pendingTimeout = null;
-      const target = queryFirst(cfg.nextSelector);
+      const target = findActionButton();
       if (!target || !isVisible(target)) {
         reset('idle');
         setHud(s().noButton, 'warn');
@@ -426,7 +459,7 @@
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'nexttime:status') {
       const timerEl = queryFirst(cfg.timerSelector);
-      const btn = queryFirst(cfg.nextSelector);
+      const btn = findActionButton();
       sendResponse({
         frameIsTop: window.top === window.self,
         phase,
@@ -440,7 +473,7 @@
       return true;
     }
     if (msg?.type === 'nexttime:testClick') {
-      const btn = queryFirst(cfg.nextSelector);
+      const btn = findActionButton();
       if (!btn) { sendResponse({ ok: false, reason: 'not-found' }); return true; }
       clickNext(btn).then(() => sendResponse({ ok: true }));
       return true;

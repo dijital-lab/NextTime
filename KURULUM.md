@@ -22,7 +22,8 @@ Simgeye tıklayın, açılan pencereden:
 - Sağ üstten dili **TR** yapın.
 - **Otomatik tıklama açık** kutusunu işaretleyin.
 
-Hepsi bu. Ders sayfasında sayaç sıfırlanınca İleri'ye kendisi basar.
+Hepsi bu. Ders sayfasında sayaç sıfırlanınca İleri'ye kendisi basar. Dersin son
+sayfasında İleri yerine **Dersi Tamamla** butonu çıkar; ona da kendisi basar.
 
 Penceredeki durum satırı `Sayaç: 00:14 · İleri butonu: pasif` gibi anlık bilgi verir —
 sayaç bulunamıyorsa orada yazar.
